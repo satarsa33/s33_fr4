@@ -477,17 +477,27 @@ function renderLib(){const L=$('lin'),cur=S.preset&&PR.find(x=>x.id===S.preset);
    if(a==='ren'){const nm=r.querySelector('.lname');nm.innerHTML=`<input maxlength="40" aria-label="Nuovo nome" value="${esc(p.name)}">`;const inp=nm.querySelector('input');inp.focus();inp.select();
     const done=()=>{const v=inp.value.trim();if(v)p.name=v;writePresets();renderLib()};inp.onkeydown=e=>{if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value='';inp.blur()}};inp.onblur=done}})})}
 const stopAll=()=>V.forEach((v,i)=>v.playing&&stop(i));
+document.addEventListener('click',e=>{if(e.target&&e.target.id==='wmsg')e.target.classList.remove('show')});
 function msg(t,ms){const w=$('wmsg');w.textContent=t;w.classList.toggle('show',!!t);clearTimeout(msg.t);if(ms)msg.t=setTimeout(()=>w.classList.remove('show'),ms)}
 $('imp').onclick=()=>{ensureCtx();$('file').click()};
 $('file').onchange=async e=>{const fl=e.target.files[0];if(!fl)return;ensureCtx();msg('carico '+fl.name+'…');
  try{const ab=await fl.arrayBuffer(),keepB=ab.slice(0);const b=await decode(ab);setSound(b,fl.name);msg('');storeSound(keepB,fl.name,fl.type)}
  catch(err){msg('Formato non leggibile. Prova WAV, MP3 o M4A.',3500)}e.target.value=''};
+function micErr(e){const n=e&&e.name||'Errore';
+ const t={NotAllowedError:'Accesso al microfono negato. Su iPhone: in Safari tocca aA › Impostazioni sito web › Microfono › Consenti, oppure Impostazioni › App › Safari › Microfono › Chiedi. Poi riprova.',
+  SecurityError:'Il microfono è bloccato per questa pagina. Aprila direttamente in Safari dal suo indirizzo https.',
+  NotFoundError:'Nessun microfono trovato.',NotReadableError:'Il microfono è occupato da un’altra app (chiamata, registratore…). Chiudila e riprova.',
+  AbortError:'Il microfono si è interrotto. Riprova.'}[n]||('Microfono non disponibile ('+n+'). Puoi usare Importa.');msg(t,9000)}
 let recState=null;
 $('rec').onclick=async()=>{ensureCtx();
  if(recState){recState.rec.stop();return}
- if(!navigator.mediaDevices||!window.MediaRecorder){msg('Registrazione non supportata qui. Usa Importa.',3500);return}
+ if(window.self!==window.top){msg('Microfono non disponibile in questa anteprima. Funziona aprendo FR-4 dal suo indirizzo; qui puoi usare Importa.',6000);return}
+ if(!window.isSecureContext){msg('Il microfono richiede un indirizzo https://. Apri FR-4 dal link https di GitHub Pages.',7000);return}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('Questo browser non dà accesso al microfono: probabilmente è il browser interno di un’altra app. Apri il link in Safari.',8000);return}
+ if(!window.MediaRecorder){msg('Questo browser non può registrare (serve iOS 14.3 o successivo). Usa Importa.',7000);return}
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
- catch(e){msg('Microfono non disponibile in questa anteprima. Funziona aprendo S33M come app sull’iPhone; qui puoi usare Importa.',5000);return}
+ catch(e1){if(e1&&e1.name==='NotAllowedError'){micErr(e1);return}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e2){micErr(e2);return}}
  const rec=new MediaRecorder(stream),chunks=[];const an=ctx.createAnalyser();an.fftSize=1024;const ms=ctx.createMediaStreamSource(stream);ms.connect(an);
  recState={rec,an,lv:[],t0:performance.now()};$('rec').classList.add('on');$('rec').setAttribute('aria-label','Ferma registrazione');
  rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);

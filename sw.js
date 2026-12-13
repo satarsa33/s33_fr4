@@ -1,6 +1,6 @@
 /* S33M FR-4 — service worker per il funzionamento offline.
    Quando aggiorni index.html, cambia VERSION per forzare il rinnovo della cache. */
-const VERSION = 'fr4-v1';
+const VERSION = 'fr4-v2';
 const SHELL = [
   './',
   'index.html',
