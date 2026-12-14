@@ -57,7 +57,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 </style>
 <div id="app">
 <header>
-<button id="logo" aria-label="Cambia tema grafico"><h1>S33<i>M</i> <b class="model">FR-4</b></h1><small id="skinName">field recorder v5 · tema linee</small></button>
+<button id="logo" aria-label="Cambia tema grafico"><h1>S33<i>M</i> <b class="model">FR-4</b></h1><small id="skinName">field recorder v6 · tema linee</small></button>
 <div class="hbtns">
 <button class="ib" id="rec" aria-label="Registra"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#FF4D4D"/></svg></button>
 <button class="ib" id="libb" aria-label="Set salvati"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
@@ -215,6 +215,8 @@ body.tight[data-skin=c] .prog{display:block}
 [data-skin=b] .pad{gap:10px}
 [data-skin=c] .pad{gap:8px;padding:12px}
 [data-skin=c] .play{width:46px;height:46px}
+body.recording #pads,body.recording #trans,body.recording #mixb{opacity:.3;pointer-events:none}
+body.recording .pad .prog,body.recording .pad .ctrls,body.recording .pad .chips{display:none}body.recording .pad .pact{display:block}body.recording .pad{background:transparent;border-color:var(--ln)}
 #mixb{flex:none;height:44px;border:1px solid var(--ln);border-radius:4px;display:flex;align-items:center;justify-content:center;gap:12px;font:500 12px var(--mono);letter-spacing:2px}
 .mm{display:flex;gap:3px;align-items:flex-end;height:14px}
 .mm i{width:4px;height:2px;border-radius:1px;background:var(--mu)}
@@ -344,7 +346,7 @@ body.tight[data-skin=c] .prog{display:block}
 
 <script>
 {
-const APP_VERSION='5';
+const APP_VERSION='6';
 const SKINS={a:{name:'linee',col:['#4FD1FF','#FF5FA2','#FFD15C','#7CF29A']},b:{name:'carta',col:['#2B59FF','#E0560A','#8A3FFC','#0E8A60']},c:{name:'blocchi',col:['#9ED8F0','#F7B3CF','#F3D27C','#AFE3BE']}};
 const ORDER=['a','b','c'];
 const REG=[[.0,.25],[.125,.5],[.5,.75],[.625,1]];
@@ -573,11 +575,12 @@ $('rec').onclick=async()=>{ensureCtx();
   n+=c0.length;if(n>=MAX){rec.stop();msg('Raggiunti i 5 minuti: registrazione fermata.',3000)}};
  const cat=(arr,len)=>{const o=new Float32Array(len);let k=0;for(const c of arr){if(k>=len)break;o.set(c.subarray(0,Math.min(c.length,len-k)),k);k+=c.length}return o};
  const rec={done:false,stop:async()=>{if(rec.done)return;rec.done=true;cap.onaudioprocess=null;try{ms.disconnect();cap.disconnect();z.disconnect()}catch(e){}
-  stream.getTracks().forEach(t=>t.stop());setSess('playback');$('rec').classList.remove('on');$('rec').setAttribute('aria-label','Registra');recState=null;
+  stream.getTracks().forEach(t=>t.stop());setSess('playback');$('rec').classList.remove('on');$('rec').setAttribute('aria-label','Registra');recState=null;document.body.classList.remove('recording');
   if(n<ctx.sampleRate*.1){msg('Registrazione troppo breve.',2000);return}
   try{const chs=[cat(L,n)];if(stereo&&Rc.length)chs.push(cat(Rc,n));const sr=ctx.sampleRate,buf=ctx.createBuffer(chs.length,n,sr);chs.forEach((c,k)=>buf.getChannelData(k).set(c));
    const d=new Date(),nm='rec_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+String(d.getSeconds()).padStart(2,'0')+'.wav';
    setSound(buf,nm);storeSound(await wavPCM24(chs,sr).arrayBuffer(),nm,'audio/wav')}catch(e){msg('Registrazione non riuscita.',3000)}}};
+ stopAll();if(panelI>=0)closePanel();if(mixOpen())closeMix();document.body.classList.add('recording');
  recState={rec,an,lv:[],t0:performance.now()};$('rec').classList.add('on');$('rec').setAttribute('aria-label','Ferma registrazione')};
 
 /* ---------- pads ---------- */
@@ -655,6 +658,8 @@ function playPos(i){const v=V[i];if(!v.playing||!ctx)return null;const now=ctx.c
  const D=dur();return Math.min(D,Math.max(0,best[1]+(now-best[0])*best[3]))/D}
 function curPhase(i){const v=V[i];if(!v.playing||!ctx)return 0;const now=ctx.currentTime;let best=null;for(const g of v.vis)if(g[0]<=now)best=g;return best?best[2]:0}
 function draw(cv,va,vb,only){const c=cv.getContext('2d'),W=cv._w,H=cv._h,sk=S.skin;if(!W)return;c.setTransform(cv._d,0,0,cv._d,0,0);c.clearRect(0,0,W,H);
+ if(recState&&only==null){c.strokeStyle=sk==='c'?'#3A3B3E':sk==='b'?'#151513':'#2A2A2E';c.lineWidth=1;c.beginPath();c.moveTo(0,H/2+.5);c.lineTo(W,H/2+.5);c.stroke();
+  const lv=recState.lv,n=lv.length,w=Math.min(3,W/Math.max(1,n));c.fillStyle='#FF4D4D';for(let k=0;k<n;k++){const h=Math.max(.5,Math.min(1,lv[k]*3)*H*.45);c.fillRect(k*w,H/2-h,Math.max(1,w-1),h*2)}return}
  const X=t=>(t-va)/(vb-va)*W;const idx=(only==null?[0,1,2,3]:[only]).filter(i=>S.frags[i].active);
  const nb=sk==='a'?Math.floor(W/3):sk==='b'?Math.floor(W):Math.floor(W/5.4);const pk=peaks(va,vb,nb);
  if(sk==='c')idx.forEach(i=>{const f=S.frags[i];c.fillStyle=col(i);c.globalAlpha=.28;const x0=X(f.s),x1=X(f.e);rr(c,x0,0,x1-x0,H,6);c.fill();c.globalAlpha=1});
