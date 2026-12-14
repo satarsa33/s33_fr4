@@ -10,7 +10,9 @@ Field recorder e campionatore a 4 frammenti per iPhone (linea S33M).
 
 ## Aggiornare l'app
 
-Sostituisci `index.html` e cambia `VERSION` in `sw.js` (es. `fr4-v2`).
+Sostituisci `index.html` e aumenta il numero di versione in due punti:
+- `APP_VERSION` in `index.html` (es. `'6'`): è quello che appare sotto il logo;
+- `VERSION` in `sw.js` (es. `fr4-v6`): forza l'aggiornamento sul telefono.
 Alla riapertura con rete l'app scarica la nuova versione; suoni e set salvati restano.
 
 ## File

@@ -57,7 +57,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px}
 </style>
 <div id="app">
 <header>
-<button id="logo" aria-label="Cambia tema grafico"><h1>S33<i>M</i> <b class="model">FR-4</b></h1><small id="skinName">field recorder · tema linee</small></button>
+<button id="logo" aria-label="Cambia tema grafico"><h1>S33<i>M</i> <b class="model">FR-4</b></h1><small id="skinName">field recorder v5 · tema linee</small></button>
 <div class="hbtns">
 <button class="ib" id="rec" aria-label="Registra"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#FF4D4D"/></svg></button>
 <button class="ib" id="libb" aria-label="Set salvati"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
@@ -344,6 +344,7 @@ body.tight[data-skin=c] .prog{display:block}
 
 <script>
 {
+const APP_VERSION='5';
 const SKINS={a:{name:'linee',col:['#4FD1FF','#FF5FA2','#FFD15C','#7CF29A']},b:{name:'carta',col:['#2B59FF','#E0560A','#8A3FFC','#0E8A60']},c:{name:'blocchi',col:['#9ED8F0','#F7B3CF','#F3D27C','#AFE3BE']}};
 const ORDER=['a','b','c'];
 const REG=[[.0,.25],[.125,.5],[.5,.75],[.625,1]];
@@ -633,7 +634,7 @@ $('bm').onclick=()=>setBpm(S.bpm-1);$('bp').onclick=()=>setBpm(S.bpm+1);
  el.addEventListener('keydown',e=>{if(e.key==='ArrowUp')setBpm(S.bpm+1);if(e.key==='ArrowDown')setBpm(S.bpm-1)})}
 
 /* ---------- skins ---------- */
-function setSkin(k){S.skin=k;document.body.dataset.skin=k;{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=k==='a'?'#0B0B0C':'#151513'}$('skinName').textContent='field recorder · tema '+SKINS[k].name;
+function setSkin(k){S.skin=k;document.body.dataset.skin=k;{const m=document.querySelector('meta[name=theme-color]');if(m)m.content=k==='a'?'#0B0B0C':'#151513'}$('skinName').textContent='field recorder v'+APP_VERSION+' · tema '+SKINS[k].name;
  document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');pads.forEach((_,i)=>updPad(i));if(panelI>=0)updPanel();sizeCanvases();fitSoon();if(mixOpen())openMix();save()}
 $('logo').onclick=()=>setSkin(ORDER[(ORDER.indexOf(S.skin)+1)%3]);
 
