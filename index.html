@@ -560,18 +560,24 @@ $('rec').onclick=async()=>{ensureCtx();
  if(window.self!==window.top){msg('Microfono non disponibile in questa anteprima. Funziona aprendo FR-4 dal suo indirizzo; qui puoi usare Importa.',6000);return}
  if(!window.isSecureContext){msg('Il microfono richiede un indirizzo https://. Apri FR-4 dal link https di GitHub Pages.',7000);return}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('Questo browser non dà accesso al microfono: probabilmente è il browser interno di un’altra app. Apri il link in Safari.',8000);return}
- if(!window.MediaRecorder){msg('Questo browser non può registrare (serve iOS 14.3 o successivo). Usa Importa.',7000);return}
  const setSess=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}};setSess('play-and-record');
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
  catch(e1){if(e1&&e1.name==='NotAllowedError'){setSess('playback');micErr(e1);return}
   try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e2){setSess('playback');micErr(e2);return}}
- const rec=new MediaRecorder(stream),chunks=[];const an=ctx.createAnalyser();an.fftSize=1024;const ms=ctx.createMediaStreamSource(stream);ms.connect(an);
- recState={rec,an,lv:[],t0:performance.now()};$('rec').classList.add('on');$('rec').setAttribute('aria-label','Ferma registrazione');
- rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);
- rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());setSess('playback');ms.disconnect();$('rec').classList.remove('on');$('rec').setAttribute('aria-label','Registra');recState=null;
-  try{const ab=await new Blob(chunks,{type:rec.mimeType}).arrayBuffer(),keepB=ab.slice(0);const b=await decode(ab);
-   const d=new Date(),nm='rec_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+String(d.getSeconds()).padStart(2,'0')+(/mp4/.test(rec.mimeType)?'.m4a':'.webm');setSound(b,nm);storeSound(keepB,nm,rec.mimeType)}catch(e){msg('Registrazione non riuscita.',3000)}};
- rec.start();setTimeout(()=>recState&&recState.rec===rec&&rec.stop(),30000)};
+ const ms=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=1024;ms.connect(an);
+ const cap=ctx.createScriptProcessor(4096,2,1),z=ctx.createGain();z.gain.value=0;ms.connect(cap);cap.connect(z);z.connect(ctx.destination);
+ const L=[],Rc=[],MAX=ctx.sampleRate*300;let n=0,stereo=false;
+ cap.onaudioprocess=e=>{const ib=e.inputBuffer,c0=ib.getChannelData(0);L.push(new Float32Array(c0));
+  if(ib.numberOfChannels>1){const c1=ib.getChannelData(1);Rc.push(new Float32Array(c1));if(!stereo)for(let k=0;k<c1.length;k+=32)if(Math.abs(c0[k]-c1[k])>1e-4){stereo=true;break}}
+  n+=c0.length;if(n>=MAX){rec.stop();msg('Raggiunti i 5 minuti: registrazione fermata.',3000)}};
+ const cat=(arr,len)=>{const o=new Float32Array(len);let k=0;for(const c of arr){if(k>=len)break;o.set(c.subarray(0,Math.min(c.length,len-k)),k);k+=c.length}return o};
+ const rec={done:false,stop:async()=>{if(rec.done)return;rec.done=true;cap.onaudioprocess=null;try{ms.disconnect();cap.disconnect();z.disconnect()}catch(e){}
+  stream.getTracks().forEach(t=>t.stop());setSess('playback');$('rec').classList.remove('on');$('rec').setAttribute('aria-label','Registra');recState=null;
+  if(n<ctx.sampleRate*.1){msg('Registrazione troppo breve.',2000);return}
+  try{const chs=[cat(L,n)];if(stereo&&Rc.length)chs.push(cat(Rc,n));const sr=ctx.sampleRate,buf=ctx.createBuffer(chs.length,n,sr);chs.forEach((c,k)=>buf.getChannelData(k).set(c));
+   const d=new Date(),nm='rec_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+String(d.getSeconds()).padStart(2,'0')+'.wav';
+   setSound(buf,nm);storeSound(await wavPCM24(chs,sr).arrayBuffer(),nm,'audio/wav')}catch(e){msg('Registrazione non riuscita.',3000)}}};
+ recState={rec,an,lv:[],t0:performance.now()};$('rec').classList.add('on');$('rec').setAttribute('aria-label','Ferma registrazione')};
 
 /* ---------- pads ---------- */
 const PLAYP='M3 1.5L12 7L3 12.5Z',STOPP='M2 2H12V12H2Z';
@@ -757,6 +763,11 @@ $('tkx').onclick=()=>{closeTake();TAKE=null};
 $('tkp').onclick=()=>{if(!TAKE)return;if(tkSrc){try{tkSrc.stop()}catch(e){}tkSrc=null;$('tkp').textContent='Ascolta';return}
  const b=ctx.createBuffer(2,TAKE.L.length,TAKE.sr);b.getChannelData(0).set(TAKE.L);b.getChannelData(1).set(TAKE.R);tkSrc=ctx.createBufferSource();tkSrc.buffer=b;tkSrc.connect(ctx.destination);
  tkSrc.onended=()=>{tkSrc=null;$('tkp').textContent='Ascolta'};tkSrc.start();$('tkp').textContent='Stop'};
+function wavPCM24(chs,sr){const nc=chs.length,n=chs[0].length,ba=3*nc,size=44+n*ba,buf=new ArrayBuffer(size),v=new DataView(buf);let o=0;
+ const str=t=>{for(let i=0;i<t.length;i++)v.setUint8(o++,t.charCodeAt(i))},u32=x=>{v.setUint32(o,x,true);o+=4},u16=x=>{v.setUint16(o,x,true);o+=2};
+ str('RIFF');u32(size-8);str('WAVE');str('fmt ');u32(16);u16(1);u16(nc);u32(sr);u32(sr*ba);u16(ba);u16(24);str('data');u32(n*ba);
+ const by=new Uint8Array(buf);for(let i=0;i<n;i++)for(let c=0;c<nc;c++){const x=Math.max(-1,Math.min(1,chs[c][i]));let q=Math.round(x<0?x*8388608:x*8388607);if(q<0)q+=16777216;by[o++]=q&255;by[o++]=(q>>8)&255;by[o++]=(q>>16)&255}
+ return new Blob([buf],{type:'audio/wav'})}
 function wav24(L,R,sr){const n=L.length,ba=6,size=44+n*ba,buf=new ArrayBuffer(size),v=new DataView(buf);let o=0;
  const str=t=>{for(let i=0;i<t.length;i++)v.setUint8(o++,t.charCodeAt(i))},u32=x=>{v.setUint32(o,x,true);o+=4},u16=x=>{v.setUint16(o,x,true);o+=2};
  str('RIFF');u32(size-8);str('WAVE');str('fmt ');u32(16);u16(1);u16(2);u32(sr);u32(sr*ba);u16(ba);u16(24);str('data');u32(n*ba);
